@@ -4,9 +4,12 @@ import '../services/api_service.dart';
 class SplashViewModel extends ChangeNotifier {
   /// Mengecek status login user.
   /// Mengembalikan '/home' jika token valid, atau '/login' jika belum/kadaluarsa.
-  Future<String> checkAuthStatus() async {
-    // Jeda 2 detik agar tampilan splash screen terlihat smooth
-    await Future.delayed(const Duration(seconds: 2));
+  Future<String> checkAuthStatus({
+    Duration minDelay = const Duration(seconds: 2),
+  }) async {
+    if (minDelay > Duration.zero) {
+      await Future.delayed(minDelay);
+    }
 
     final token = await ApiService.getToken();
     if (token == null || token.isEmpty) {
