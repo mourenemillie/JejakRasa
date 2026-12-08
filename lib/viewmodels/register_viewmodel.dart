@@ -1,67 +1,44 @@
 import 'package:flutter/foundation.dart';
 import '../services/api_service.dart';
+import 'base_viewmodel.dart';
 
-enum RegisterState { idle, loading, success, error }
+class RegisterViewModel extends ChangeNotifier with SafeNotifier {
+  bool isLoading = false;
+  bool obscurePassword = true;
+  String? errorMessage;
 
-class RegisterViewModel extends ChangeNotifier {
-  RegisterState _state = RegisterState.idle;
-  String _errorMessage = '';
-  bool _obscurePassword = true;
-  bool _obscureConfirm = true;
-
-  RegisterState get state => _state;
-  String get errorMessage => _errorMessage;
-  bool get obscurePassword => _obscurePassword;
-  bool get obscureConfirm => _obscureConfirm;
-  bool get isLoading => _state == RegisterState.loading;
-
-  void togglePasswordVisibility() {
-    _obscurePassword = !_obscurePassword;
+  void togglePassword() {
+    obscurePassword = !obscurePassword;
     notifyListeners();
   }
 
-  void toggleConfirmVisibility() {
-    _obscureConfirm = !_obscureConfirm;
-    notifyListeners();
-  }
-
-  Future<void> register({
+  Future<bool> register({
     required String name,
     required String email,
-    required String phone,
+    String? phone, // 1. Hapus 'required' dan ubah menjadi nullable (String?)
     required String password,
     required String passwordConfirmation,
   }) async {
-    _state = RegisterState.loading;
-    _errorMessage = '';
+    isLoading = true;
+    errorMessage = null;
     notifyListeners();
 
     try {
-      final String? errorMessage = await ApiService.register(
-        name: name,
-        email: email,
-        phone: phone,
+      await ApiService.instance.register(
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone?.trim(), // 2. Gunakan '?.' karena phone sekarang bisa null
         password: password,
         passwordConfirmation: passwordConfirmation,
       );
-
-      if (errorMessage == null) {
-        _state = RegisterState.success;
-      } else {
-        _state = RegisterState.error;
-        _errorMessage = errorMessage;
-      }
+      isLoading = false;
+      notifyListeners();
+      return true;
     } catch (e) {
-      _state = RegisterState.error;
-      _errorMessage = 'Error koneksi: $e';
+      errorMessage = ApiService.errorMessage(e);
+      isLoading = false;
+      notifyListeners();
+      return false;
     }
-
-    notifyListeners();
-  }
-
-  void reset() {
-    _state = RegisterState.idle;
-    _errorMessage = '';
-    notifyListeners();
   }
 }

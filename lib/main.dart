@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'theme.dart';
-import 'views/splash_screen.dart';
+import 'services/api_service.dart';
+import 'viewmodels/login_viewmodel.dart';
+import 'viewmodels/profile_viewmodel.dart';
+import 'viewmodels/register_viewmodel.dart';
+import 'viewmodels/splash_viewmodel.dart';
+import 'views/home_screen.dart';
 import 'views/login_screen.dart';
-import 'views/register_screen.dart';
 import 'views/profile_screen.dart';
+import 'views/register_screen.dart';
+import 'views/splash_screen.dart';
 
-void main() {
-  runApp(const MyApp());
-}
+void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -15,27 +20,28 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Aplikasi Resep',
+      title: 'Jejak Rasa',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkGoldTheme,
-      initialRoute: '/',
+      navigatorKey: navigatorKey, 
+        theme: AppTheme.darkGoldTheme,
+      initialRoute: '/splash',
       routes: {
-        '/': (context) => const SplashScreen(),
-        '/login': (context) => const LoginScreen(),
-        '/register': (context) => const RegisterScreen(),
-        '/profile': (context) => const ProfileScreen(),
-        '/home': (context) => Scaffold(
-              appBar: AppBar(
-                title: const Text('Katalog Resep'),
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.person_outline),
-                    tooltip: 'Profil',
-                    onPressed: () => Navigator.pushNamed(context, '/profile'),
-                  ),
-                ],
-              ),
-              body: const Center(child: Text('Berhasil Masuk ke Home!')),
+        '/splash': (_) => ChangeNotifierProvider(
+              create: (_) => SplashViewModel(),
+              child: const SplashScreen(),
+            ),
+        '/login': (_) => ChangeNotifierProvider(
+              create: (_) => LoginViewModel(),
+              child: const LoginScreen(),
+            ),
+        '/register': (_) => ChangeNotifierProvider(
+              create: (_) => RegisterViewModel(),
+              child: const RegisterScreen(),
+            ),
+        '/home': (_) => const HomeScreen(),
+        '/profile': (_) => ChangeNotifierProvider(
+              create: (_) => ProfileViewModel(),
+              child: const ProfileScreen(),
             ),
       },
     );

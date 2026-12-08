@@ -2,32 +2,26 @@ import 'package:flutter/foundation.dart';
 import '../services/api_service.dart';
 
 class SplashViewModel extends ChangeNotifier {
-  /// Mengecek status login user.
-  /// Mengembalikan '/home' jika token valid, atau '/login' jika belum/kadaluarsa.
-  Future<String> checkAuthStatus({
-    Duration minDelay = const Duration(seconds: 2),
-  }) async {
-    if (minDelay > Duration.zero) {
-      await Future.delayed(minDelay);
-    }
+  /// Menentukan halaman tujuan setelah splash.
+  /// return '/home' kalau sudah login, '/login' kalau belum.
+  Future<String> decideRoute() async {
+    // Tahan minimal 2 detik supaya animasi lottie sempat terlihat
+    final loggedInFuture = ApiService.instance.isLoggedIn();
+    await Future.delayed(const Duration(seconds: 2));
+    final loggedIn = await loggedInFuture;
 
-    final token = await ApiService.getToken();
-    if (token == null || token.isEmpty) {
-      return '/login';
-    }
-
-    // Opsional tapi aman: cek apakah token masih aktif di server
-    try {
-      final user = await ApiService.getProfile();
-      if (user != null) {
-        return '/home';
-      } else {
-        await ApiService.clearToken();
-        return '/login';
-      }
-    } catch (_) {
-      // Jika koneksi bermasalah tapi token lokal ada, tetap lanjut ke home
+    if (loggedIn) {
+      _refreshInBackground(); // sengaja tidak di-await
       return '/home';
     }
+    return '/login';
+  }
+
+  /// Cek token masih valid + refresh data user di belakang layar.
+  /// Kalau expired (401), interceptor otomatis logout & ke halaman login.
+  Future<void> _refreshInBackground() async {
+    try {
+      await ApiService.instance.fetchProfile();
+    } catch (_) {}
   }
 }

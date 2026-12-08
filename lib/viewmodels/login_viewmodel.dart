@@ -1,48 +1,32 @@
 import 'package:flutter/foundation.dart';
 import '../services/api_service.dart';
+import 'base_viewmodel.dart';
 
-enum LoginState { idle, loading, success, error }
+class LoginViewModel extends ChangeNotifier with SafeNotifier {
+  bool isLoading = false;
+  bool obscurePassword = true;
+  String? errorMessage;
 
-class LoginViewModel extends ChangeNotifier {
-  LoginState _state = LoginState.idle;
-  String _errorMessage = '';
-  bool _obscurePassword = true;
-
-  LoginState get state => _state;
-  String get errorMessage => _errorMessage;
-  bool get obscurePassword => _obscurePassword;
-  bool get isLoading => _state == LoginState.loading;
-
-  void togglePasswordVisibility() {
-    _obscurePassword = !_obscurePassword;
+  void togglePassword() {
+    obscurePassword = !obscurePassword;
     notifyListeners();
   }
 
-  Future<void> login(String email, String password) async {
-    _state = LoginState.loading;
-    _errorMessage = '';
+  Future<bool> login(String email, String password) async {
+    isLoading = true;
+    errorMessage = null;
     notifyListeners();
 
     try {
-      final bool success = await ApiService.login(email, password);
-
-      if (success) {
-        _state = LoginState.success;
-      } else {
-        _state = LoginState.error;
-        _errorMessage = 'Email atau password salah';
-      }
+      await ApiService.instance.login(email.trim(), password);
+      isLoading = false;
+      notifyListeners();
+      return true;
     } catch (e) {
-      _state = LoginState.error;
-      _errorMessage = 'Error koneksi: $e';
+      errorMessage = ApiService.errorMessage(e);
+      isLoading = false;
+      notifyListeners();
+      return false;
     }
-
-    notifyListeners();
-  }
-
-  void reset() {
-    _state = LoginState.idle;
-    _errorMessage = '';
-    notifyListeners();
   }
 }

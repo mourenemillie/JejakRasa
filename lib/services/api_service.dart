@@ -1,219 +1,276 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import '../models/user_model.dart';
+import 'session_service.dart';
+
+/// Dipasang di MaterialApp(navigatorKey: navigatorKey) supaya auto-logout
+/// bisa pindah ke halaman login dari mana saja (tanpa BuildContext).
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 class ApiService {
-  static const String baseUrl = 'https://mola.forloop.my.id/api';
-  static const String apiKey = 'moL@-2026';
+  ApiService._();
+  static final ApiService instance = ApiService._();
 
-  static Map<String, String> _headers({String? token}) {
-    return {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'api-key': apiKey,
-      if (token != null) 'Authorization': 'Bearer $token',
-    };
-  }
+  // 401 di endpoint ini BUKAN berarti token expired
+  // (login salah password juga balas 401).
+  static const _skipAutoLogout = ['/login', '/register', '/logout'];
 
-  static Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
-  }
+  // Batas maksimal ukuran avatar: 2 MB
+  static const int maxAvatarBytes = 2 * 1024 * 1024;
 
-  static Future<void> clearToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
-  }
-
-  // 1. LOGIN (POST /api/login)
-  static Future<bool> login(String email, String password) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/login'),
-      headers: _headers(),
-      body: jsonEncode({
-        'email': email,
-        'password': password,
-      }),
+  late final Dio dio = Dio(
+    BaseOptions(
+      baseUrl: 'https://mola.forloop.my.id/api',
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+      headers: {
+        'Accept': 'application/json',
+        'api-key': 'moL@-2026',
+      },
+    ),
+  )..interceptors.add(
+      InterceptorsWrapper(
+        // Tempel token otomatis di setiap request
+        onRequest: (options, handler) async {
+          final token = await SessionService.getToken();
+          if (token != null) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        },
+        // Token expired -> hapus sesi & lempar ke login
+        onError: (e, handler) async {
+          final is401 = e.response?.statusCode == 401;
+          final skip = _skipAutoLogout.contains(e.requestOptions.path);
+          if (is401 && !skip) {
+            await SessionService.clear();
+            navigatorKey.currentState
+                ?.pushNamedAndRemoveUntil('/login', (route) => false);
+            final ctx = navigatorKey.currentContext;
+            if (ctx != null && ctx.mounted) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(
+                    content: Text('Sesi habis, silakan login kembali.')),
+              );
+            }
+          }
+          handler.next(e);
+        },
+      ),
     );
 
-    if (response.statusCode == 200) {
-      final body = jsonDecode(response.body);
-      if (body['success'] == true && body['data'] != null) {
-        final String token = body['data']['token'];
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('token', token);
-        return true;
-      }
-    }
-    return false;
-  }
+  // ---------------- AUTH ----------------
 
-  // 2. REGISTER (POST /api/register)
-  static Future<String?> register({
+  Future<void> register({
     required String name,
     required String email,
-    required String phone,
+    String? phone, // opsional
     required String password,
     required String passwordConfirmation,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/register'),
-      headers: _headers(),
-      body: jsonEncode({
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'password': password,
-        'password_confirmation': passwordConfirmation,
-      }),
-    );
+    final body = <String, dynamic>{
+      'name': name.trim(),
+      'email': email.trim(),
+      'password': password,
+      'password_confirmation': passwordConfirmation,
+    };
+    final p = phone?.trim();
+    if (p != null && p.isNotEmpty) body['phone'] = p;
 
-    final body = jsonDecode(response.body);
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return null;
-    }
-    return body['message'] ?? 'Registrasi gagal. Periksa kembali data Anda.';
+    await dio.post('/register', data: body);
   }
 
- 
-  // 3. GET PROFILE (GET /api/profile)
-  static Future<UserModel?> getProfile() async {
-    final token = await getToken();
-    if (token == null) return null;
+  /// Login -> simpan token -> simpan data awal user (jika ada) -> ambil /profile -> simpan seluruh data user.
+  Future<UserModel> login(String email, String password) async {
+    final res = await dio.post('/login', data: {
+      'email': email,
+      'password': password,
+    });
+    final data = res.data['data'] as Map;
+    await SessionService.saveToken(data['token'].toString());
 
-    final response = await http.get(
-      Uri.parse('$baseUrl/profile'),
-      headers: _headers(token: token),
+    UserModel? initialUser;
+    if (data['user'] is Map) {
+      initialUser = UserModel.fromApi(
+        Map<String, dynamic>.from(data['user'] as Map),
+        data['profile'] is Map
+            ? Map<String, dynamic>.from(data['profile'] as Map)
+            : null,
+      );
+      await SessionService.saveUser(initialUser);
+    }
+
+    try {
+      return await fetchProfile();
+    } on DioException {
+      if (initialUser != null) return initialUser;
+      rethrow;
+    }
+  }
+
+  /// GET /profile, lalu simpan ulang data terbaru ke local storage.
+  Future<UserModel> fetchProfile() async {
+    final res = await dio.get('/profile');
+    final rawRoot = res.data is Map
+        ? Map<String, dynamic>.from(res.data as Map)
+        : <String, dynamic>{};
+    final data = rawRoot['data'] is Map
+        ? Map<String, dynamic>.from(rawRoot['data'] as Map)
+        : rawRoot;
+    final userMap = data['user'] is Map
+        ? Map<String, dynamic>.from(data['user'] as Map)
+        : data;
+    final profileMap = data['profile'] is Map
+        ? Map<String, dynamic>.from(data['profile'] as Map)
+        : <String, dynamic>{};
+    // Pastikan avatar tetap terbaca jika API menaruhnya di root data['avatar'] / data['avatar_url'].
+    if (profileMap['avatar_url'] == null && data['avatar_url'] != null) {
+      profileMap['avatar_url'] = data['avatar_url'];
+    }
+    if (profileMap['avatar'] == null && data['avatar'] != null) {
+      profileMap['avatar'] = data['avatar'];
+    }
+    final user = UserModel.fromApi(
+      userMap,
+      profileMap.isEmpty ? null : profileMap,
     );
+    await SessionService.saveUser(user);
+    return user;
+  }
 
-    if (response.statusCode == 200) {
-      final body = jsonDecode(response.body);
-      print('RESPONSE GET PROFILE: $body');
+  /// PUT /profile lalu ambil ulang data terbaru supaya local storage ikut update.
+  Future<UserModel> updateProfile(Map<String, dynamic> data) async {
+    await dio.put('/profile', data: data);
+    return fetchProfile();
+  }
 
-      final rawData = body['data'] ?? body;
-      Map<String, dynamic> mergedData = {};
+  /// POST /profile/avatar -> upload/ubah foto profil lalu simpan data terbaru.
+  Future<UserModel> uploadAvatar(List<int> bytes, String filename) async {
+    final trimmed = filename.trim();
+    final lower = trimmed.toLowerCase();
+    String ext = 'jpg';
+    String subtype = 'jpeg';
 
-      if (rawData is Map<String, dynamic>) {
-        mergedData.addAll(rawData);
-        if (rawData['user'] is Map<String, dynamic>) {
-          mergedData.addAll(rawData['user']);
-        }
-        if (rawData['profile'] is Map<String, dynamic>) {
-          mergedData.addAll(rawData['profile']);
-        }
-        if (mergedData['profile'] is Map<String, dynamic>) {
-          mergedData.addAll(mergedData['profile']);
-        }
+    if (lower.endsWith('.png')) {
+      ext = 'png';
+      subtype = 'png';
+    } else if (lower.endsWith('.webp')) {
+      ext = 'webp';
+      subtype = 'webp';
+    } else if (lower.endsWith('.jpeg')) {
+      ext = 'jpeg';
+      subtype = 'jpeg';
+    }
+
+    final safeName = 'avatar.$ext';
+
+    final formData = FormData.fromMap({
+      'avatar': MultipartFile.fromBytes(
+        bytes,
+        filename: safeName,
+        contentType: DioMediaType('image', subtype),
+      ),
+    });
+
+    final uploadRes = await dio.post('/profile/avatar', data: formData);
+    var user = await fetchProfile();
+    if (user.avatar == null || user.avatar!.isEmpty) {
+      final resMap = uploadRes.data is Map
+          ? Map<String, dynamic>.from(uploadRes.data as Map)
+          : const <String, dynamic>{};
+      final dataMap = resMap['data'] is Map
+          ? Map<String, dynamic>.from(resMap['data'] as Map)
+          : resMap;
+      final fallbackRaw = (dataMap['avatar_url'] ??
+              dataMap['avatar'] ??
+              dataMap['url'] ??
+              (dataMap['profile'] is Map
+                  ? (dataMap['profile']['avatar_url'] ??
+                      dataMap['profile']['avatar'])
+                  : null) ??
+              (dataMap['user'] is Map
+                  ? (dataMap['user']['avatar_url'] ??
+                      dataMap['user']['avatar'])
+                  : null))
+          ?.toString();
+      final resolved = UserModel.resolveAvatarUrl(fallbackRaw);
+      if (resolved != null) {
+        user = user.copyWith(avatar: resolved);
+        await SessionService.saveUser(user);
       }
+    }
+    return user;
+  }
 
-      return UserModel.fromJson(mergedData);
+  /// DELETE /profile/avatar -> hapus foto profil lalu simpan data terbaru.
+  Future<UserModel> deleteAvatar() async {
+    await dio.delete('/profile/avatar');
+    return fetchProfile();
+  }
+
+  /// Apa pun hasil request-nya, data lokal tetap dihapus.
+  Future<void> logout() async {
+    try {
+      await dio.post('/logout');
+    } catch (_) {
+      // token mungkin sudah expired / tidak ada internet -> abaikan
+    } finally {
+      await SessionService.clear();
+    }
+  }
+
+  Future<bool> isLoggedIn() async {
+    final token = await SessionService.getToken();
+    return token != null && token.isNotEmpty;
+  }
+
+  // ---------------- UTIL ----------------
+
+  /// Panggil method ini di ViewModel / Screen sebelum memanggil uploadAvatar().
+  /// Mengembalikan null jika valid, atau pesan error string jika format/ukuran ditolak.
+  static String? validateAvatar(List<int> bytes, String filename) {
+    final lower = filename.trim().toLowerCase();
+    final isAllowed = lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp');
+
+    if (!isAllowed) {
+      return 'Format foto harus JPG, JPEG, PNG, atau WEBP.';
+    }
+    if (bytes.length > maxAvatarBytes) {
+      return 'Maksimal 2 MB';
     }
     return null;
   }
-  // 4. UPDATE PROFILE (PUT /api/profile)
-  static Future<String?> updateProfile({
-    required String name,
-    required String phone,
-    required String fullName,
-    required String gender,
-    required String birthDate,
-    required String address,
-    required String city,
-    required String province,
-    required String postalCode,
-  }) async {
-    final token = await getToken();
-    if (token == null) return 'Sesi tidak ditemukan, silakan login ulang.';
 
-    final response = await http.put(
-      Uri.parse('$baseUrl/profile'),
-      headers: _headers(token: token),
-      body: jsonEncode({
-        'name': name,
-        'phone': phone,
-        if (fullName.isNotEmpty) 'full_name': fullName,
-        if (gender.isNotEmpty) 'gender': gender,
-        if (birthDate.isNotEmpty) 'birth_date': birthDate.split('T').first,
-        if (address.isNotEmpty) 'address': address,
-        if (city.isNotEmpty) 'city': city,
-        if (province.isNotEmpty) 'province': province,
-        if (postalCode.isNotEmpty) 'postal_code': postalCode,
-      }),
-    );
-
-    final body = jsonDecode(response.body);
-    if (response.statusCode == 200) return null;
-
-    if (body['errors'] != null && body['errors'] is Map) {
-      final firstError = (body['errors'] as Map).values.first;
-      if (firstError is List && firstError.isNotEmpty) {
-        return firstError.first.toString();
+  static String errorMessage(Object e) {
+    if (e is DioException) {
+      final data = e.response?.data;
+      if (data is Map) {
+        final errors = data['errors'];
+        if (errors is Map && errors.isNotEmpty) {
+          final first = errors.values.first;
+          if (first is List && first.isNotEmpty) return first.first.toString();
+        }
+        if (data['message'] != null &&
+            data['message'].toString().trim().isNotEmpty) {
+          return data['message'].toString();
+        }
+      }
+      if (e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout) {
+        return 'Tidak ada koneksi internet.';
+      }
+      if (e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.receiveTimeout) {
+        return 'Koneksi timeout, coba lagi.';
+      }
+      final code = e.response?.statusCode;
+      if (code != null) {
+        return 'Gagal ($code), coba lagi.';
       }
     }
-    return body['message'] ?? 'Gagal memperbarui profil (${response.statusCode}).';
-  }
-
-  // 5. UPLOAD AVATAR (POST /api/profile/avatar)
-  static Future<String?> uploadAvatar(File imageFile) async {
-    final token = await getToken();
-    if (token == null) return 'Sesi tidak ditemukan, silakan login ulang.';
-
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('$baseUrl/profile/avatar'),
-    );
-
-    request.headers.addAll({
-      'Accept': 'application/json',
-      'api-key': apiKey,
-      'Authorization': 'Bearer $token',
-    });
-
-    request.files.add(
-      await http.MultipartFile.fromPath('avatar', imageFile.path),
-    );
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-    final body = jsonDecode(response.body);
-
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return null;
-    }
-    return body['message'] ?? 'Gagal mengunggah foto profil.';
-  }
-
-  // 6. DELETE AVATAR (DELETE /api/profile/avatar)
-  static Future<String?> deleteAvatar() async {
-    final token = await getToken();
-    if (token == null) return 'Sesi tidak ditemukan, silakan login ulang.';
-
-    final response = await http.delete(
-      Uri.parse('$baseUrl/profile/avatar'),
-      headers: _headers(token: token),
-    );
-
-    final body = jsonDecode(response.body);
-    if (response.statusCode == 200) return null;
-    return body['message'] ?? 'Gagal menghapus foto profil.';
-  }
-
-  // 7. LOGOUT (POST /api/logout)
-  static Future<bool> logout() async {
-    final token = await getToken();
-    if (token == null) return true;
-
-    try {
-      await http.post(
-        Uri.parse('$baseUrl/logout'),
-        headers: _headers(token: token),
-      );
-    } catch (_) {}
-
-    await clearToken();
-    return true;
+    return 'Terjadi kesalahan, coba lagi.';
   }
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/register_viewmodel.dart';
-import '../theme.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -12,132 +11,136 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _phoneCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  final _confirmCtrl = TextEditingController();
+  final _nameC = TextEditingController();
+  final _emailC = TextEditingController();
+  final _phoneC = TextEditingController();
+  final _passC = TextEditingController();
+  final _confirmC = TextEditingController();
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _emailCtrl.dispose();
-    _phoneCtrl.dispose();
-    _passCtrl.dispose();
-    _confirmCtrl.dispose();
+    _nameC.dispose();
+    _emailC.dispose();
+    _phoneC.dispose();
+    _passC.dispose();
+    _confirmC.dispose();
     super.dispose();
   }
 
-  Future<void> _submit(RegisterViewModel vm) async {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final vm = context.read<RegisterViewModel>();
 
-    await vm.register(
-      name: _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
-      phone: _phoneCtrl.text.trim(),
-      password: _passCtrl.text.trim(),
-      passwordConfirmation: _confirmCtrl.text.trim(),
+    final ok = await vm.register(
+      name: _nameC.text,
+      email: _emailC.text,
+      phone: _phoneC.text,
+      password: _passC.text,
+      passwordConfirmation: _confirmC.text,
     );
-
     if (!mounted) return;
 
-    if (vm.state == RegisterState.success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Registrasi berhasil! Silakan login.'), backgroundColor: Colors.green),
-      );
-      Navigator.pop(context);
-    } else if (vm.state == RegisterState.error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(vm.errorMessage), backgroundColor: AppColors.accent),
-      );
-      vm.reset();
+    final messenger = ScaffoldMessenger.of(context);
+    if (ok) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Registrasi berhasil, silakan login.')));
+      Navigator.pop(context); // kembali ke halaman login
+    } else {
+      messenger.showSnackBar(
+          SnackBar(content: Text(vm.errorMessage ?? 'Registrasi gagal')));
     }
   }
 
+  InputDecoration _dec(String label, IconData icon) => InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+      );
+
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => RegisterViewModel(),
-      child: Consumer<RegisterViewModel>(
-        builder: (context, vm, _) => Scaffold(
-          appBar: AppBar(title: const Text('Registrasi Akun', style: TextStyle(fontWeight: FontWeight.bold))),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text('Buat Akun Baru', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                    const Text('Lengkapi data diri Anda di bawah ini', style: TextStyle(color: AppColors.textSecondary)),
-                    const SizedBox(height: 24),
+    final vm = context.watch<RegisterViewModel>();
 
-                    TextFormField(
-                      controller: _nameCtrl,
-                      decoration: const InputDecoration(labelText: 'Nama Lengkap', prefixIcon: Icon(Icons.person_outline)),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    TextFormField(
-                      controller: _emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email_outlined)),
-                      validator: (v) => (v == null || !v.contains('@') || !v.contains('.')) ? 'Format email tidak valid' : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    TextFormField(
-                      controller: _phoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Nomor HP', hintText: 'Contoh: 081234567890', prefixIcon: Icon(Icons.phone_outlined)),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Nomor HP wajib diisi' : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    TextFormField(
-                      controller: _passCtrl,
-                      obscureText: vm.obscurePassword,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(vm.obscurePassword ? Icons.visibility_off : Icons.visibility),
-                          onPressed: vm.togglePasswordVisibility,
-                        ),
-                      ),
-                      validator: (v) => (v == null || v.length < 8) ? 'Password minimal 8 karakter' : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    TextFormField(
-                      controller: _confirmCtrl,
-                      obscureText: vm.obscureConfirm,
-                      decoration: InputDecoration(
-                        labelText: 'Konfirmasi Password',
-                        prefixIcon: const Icon(Icons.lock_reset_outlined),
-                        suffixIcon: IconButton(
-                          icon: Icon(vm.obscureConfirm ? Icons.visibility_off : Icons.visibility),
-                          onPressed: vm.toggleConfirmVisibility,
-                        ),
-                      ),
-                      validator: (v) => (v != _passCtrl.text) ? 'Password tidak sama' : null,
-                    ),
-                    const SizedBox(height: 28),
-
-                    SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: vm.isLoading ? null : () => _submit(vm),
-                        child: vm.isLoading
-                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Text('Daftar'),
-                      ),
-                    ),
-                  ],
+    return Scaffold(
+      appBar: AppBar(title: const Text('Daftar Akun')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                TextFormField(
+                  controller: _nameC,
+                  decoration: _dec('Nama lengkap', Icons.person_outline),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Nama wajib diisi'
+                      : null,
                 ),
-              ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _emailC,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: _dec('Email', Icons.email_outlined),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) {
+                      return 'Email wajib diisi';
+                    }
+                    if (!v.contains('@')) return 'Format email tidak valid';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _phoneC,
+                  keyboardType: TextInputType.phone,
+                  decoration: _dec('No. HP', Icons.phone_outlined),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'No. HP wajib diisi'
+                      : null,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _passC,
+                  obscureText: vm.obscurePassword,
+                  decoration: _dec('Password', Icons.lock_outline).copyWith(
+                    suffixIcon: IconButton(
+                      icon: Icon(vm.obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: vm.togglePassword,
+                    ),
+                  ),
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return 'Password wajib diisi';
+                    if (v.length < 8) return 'Minimal 8 karakter';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _confirmC,
+                  obscureText: vm.obscurePassword,
+                  decoration:
+                      _dec('Konfirmasi password', Icons.lock_reset_outlined),
+                  validator: (v) =>
+                      v != _passC.text ? 'Password tidak sama' : null,
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: vm.isLoading ? null : _submit,
+                    child: vm.isLoading
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('Daftar'),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
