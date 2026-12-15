@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+
 import '../models/user_model.dart';
+import '../config/app_config.dart';
 import 'session_service.dart';
 
 /// Dipasang di MaterialApp(navigatorKey: navigatorKey) supaya auto-logout
@@ -18,46 +20,51 @@ class ApiService {
   // Batas maksimal ukuran avatar: 2 MB
   static const int maxAvatarBytes = 2 * 1024 * 1024;
 
-  late final Dio dio = Dio(
-    BaseOptions(
-      baseUrl: 'https://mola.forloop.my.id/api',
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-      headers: {
-        'Accept': 'application/json',
-        'api-key': 'moL@-2026',
-      },
-    ),
-  )..interceptors.add(
-      InterceptorsWrapper(
-        // Tempel token otomatis di setiap request
-        onRequest: (options, handler) async {
-          final token = await SessionService.getToken();
-          if (token != null) {
-            options.headers['Authorization'] = 'Bearer $token';
-          }
-          handler.next(options);
-        },
-        // Token expired -> hapus sesi & lempar ke login
-        onError: (e, handler) async {
-          final is401 = e.response?.statusCode == 401;
-          final skip = _skipAutoLogout.contains(e.requestOptions.path);
-          if (is401 && !skip) {
-            await SessionService.clear();
-            navigatorKey.currentState
-                ?.pushNamedAndRemoveUntil('/login', (route) => false);
-            final ctx = navigatorKey.currentContext;
-            if (ctx != null && ctx.mounted) {
-              ScaffoldMessenger.of(ctx).showSnackBar(
-                const SnackBar(
-                    content: Text('Sesi habis, silakan login kembali.')),
-              );
-            }
-          }
-          handler.next(e);
-        },
-      ),
-    );
+  late final Dio dio =
+      Dio(
+          BaseOptions(
+            baseUrl: 'https://mola.forloop.my.id/api',
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 15),
+            headers: {
+              'Accept': 'application/json',
+              'api-key': AppConfig.apiKey,
+            },
+          ),
+        )
+        ..interceptors.add(
+          InterceptorsWrapper(
+            // Tempel token otomatis di setiap request
+            onRequest: (options, handler) async {
+              final token = await SessionService.getToken();
+              if (token != null) {
+                options.headers['Authorization'] = 'Bearer $token';
+              }
+              handler.next(options);
+            },
+            // Token expired -> hapus sesi & lempar ke login
+            onError: (e, handler) async {
+              final is401 = e.response?.statusCode == 401;
+              final skip = _skipAutoLogout.contains(e.requestOptions.path);
+              if (is401 && !skip) {
+                await SessionService.clear();
+                navigatorKey.currentState?.pushNamedAndRemoveUntil(
+                  '/login',
+                  (route) => false,
+                );
+                final ctx = navigatorKey.currentContext;
+                if (ctx != null && ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(
+                      content: Text('Sesi habis, silakan login kembali.'),
+                    ),
+                  );
+                }
+              }
+              handler.next(e);
+            },
+          ),
+        );
 
   // ---------------- AUTH ----------------
 
@@ -82,10 +89,10 @@ class ApiService {
 
   /// Login -> simpan token -> simpan data awal user (jika ada) -> ambil /profile -> simpan seluruh data user.
   Future<UserModel> login(String email, String password) async {
-    final res = await dio.post('/login', data: {
-      'email': email,
-      'password': password,
-    });
+    final res = await dio.post(
+      '/login',
+      data: {'email': email, 'password': password},
+    );
     final data = res.data['data'] as Map;
     await SessionService.saveToken(data['token'].toString());
 
@@ -181,18 +188,19 @@ class ApiService {
       final dataMap = resMap['data'] is Map
           ? Map<String, dynamic>.from(resMap['data'] as Map)
           : resMap;
-      final fallbackRaw = (dataMap['avatar_url'] ??
-              dataMap['avatar'] ??
-              dataMap['url'] ??
-              (dataMap['profile'] is Map
-                  ? (dataMap['profile']['avatar_url'] ??
-                      dataMap['profile']['avatar'])
-                  : null) ??
-              (dataMap['user'] is Map
-                  ? (dataMap['user']['avatar_url'] ??
-                      dataMap['user']['avatar'])
-                  : null))
-          ?.toString();
+      final fallbackRaw =
+          (dataMap['avatar_url'] ??
+                  dataMap['avatar'] ??
+                  dataMap['url'] ??
+                  (dataMap['profile'] is Map
+                      ? (dataMap['profile']['avatar_url'] ??
+                            dataMap['profile']['avatar'])
+                      : null) ??
+                  (dataMap['user'] is Map
+                      ? (dataMap['user']['avatar_url'] ??
+                            dataMap['user']['avatar'])
+                      : null))
+              ?.toString();
       final resolved = UserModel.resolveAvatarUrl(fallbackRaw);
       if (resolved != null) {
         user = user.copyWith(avatar: resolved);
@@ -230,7 +238,8 @@ class ApiService {
   /// Mengembalikan null jika valid, atau pesan error string jika format/ukuran ditolak.
   static String? validateAvatar(List<int> bytes, String filename) {
     final lower = filename.trim().toLowerCase();
-    final isAllowed = lower.endsWith('.jpg') ||
+    final isAllowed =
+        lower.endsWith('.jpg') ||
         lower.endsWith('.jpeg') ||
         lower.endsWith('.png') ||
         lower.endsWith('.webp');

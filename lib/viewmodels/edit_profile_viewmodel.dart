@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../models/user_model.dart';
 import '../services/api_service.dart';
 import 'base_viewmodel.dart';
@@ -21,9 +22,9 @@ class EditProfileViewModel extends ChangeNotifier
   }
 
   EditProfileViewModel(this.user)
-      : gender = (user.gender == 'male' || user.gender == 'female')
-            ? user.gender
-            : null;
+    : gender = (user.gender == 'male' || user.gender == 'female')
+          ? user.gender
+          : null;
 
   void setGender(String? value) {
     gender = value;
@@ -46,10 +47,7 @@ class EditProfileViewModel extends ChangeNotifier
     notifyListeners();
 
     // Hanya kirim field yang terisi
-    final data = <String, dynamic>{
-      'name': name.trim(),
-      'phone': phone.trim(),
-    };
+    final data = <String, dynamic>{'name': name.trim(), 'phone': phone.trim()};
     void put(String key, String? value) {
       if (value != null && value.trim().isNotEmpty) data[key] = value.trim();
     }

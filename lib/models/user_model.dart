@@ -33,6 +33,8 @@ class UserModel {
     this.postalCode,
   });
 
+  bool get isAdmin => role?.trim().toLowerCase() == 'admin';
+
   /// String kosong / "null" dijadikan null supaya aman (terutama untuk phone yang unik).
   static String? _s(dynamic v) {
     final t = v?.toString().trim();
@@ -48,7 +50,8 @@ class UserModel {
     Map<String, dynamic> user,
     Map<String, dynamic>? profile,
   ) {
-    final effectiveProfile = profile ??
+    final effectiveProfile =
+        profile ??
         (user['profile'] is Map
             ? Map<String, dynamic>.from(user['profile'] as Map)
             : null);
@@ -79,20 +82,20 @@ class UserModel {
 
   /// Dari JSON yang tersimpan di local storage.
   factory UserModel.fromJson(Map<String, dynamic> j) => UserModel(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        name: j['name']?.toString() ?? '',
-        email: j['email']?.toString() ?? '',
-        phone: _s(j['phone']),
-        role: _s(j['role']),
-        fullName: _s(j['full_name']),
-        gender: _s(j['gender']),
-        birthDate: _date(j['birth_date']),
-        avatar: _s(j['avatar']),
-        address: _s(j['address']),
-        city: _s(j['city']),
-        province: _s(j['province']),
-        postalCode: _s(j['postal_code']),
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    name: j['name']?.toString() ?? '',
+    email: j['email']?.toString() ?? '',
+    phone: _s(j['phone']),
+    role: _s(j['role']),
+    fullName: _s(j['full_name']),
+    gender: _s(j['gender']),
+    birthDate: _date(j['birth_date']),
+    avatar: _s(j['avatar']),
+    address: _s(j['address']),
+    city: _s(j['city']),
+    province: _s(j['province']),
+    postalCode: _s(j['postal_code']),
+  );
 
   static String? resolveAvatarUrl(String? rawAvatar) {
     final trimmed = _s(rawAvatar);
@@ -121,36 +124,35 @@ class UserModel {
     String? postalCode,
     String? avatar,
     bool clearAvatar = false,
-  }) =>
-      UserModel(
-        id: id,
-        name: name ?? this.name,
-        email: email ?? this.email,
-        phone: phone ?? this.phone,
-        role: role,
-        fullName: fullName ?? this.fullName,
-        gender: gender ?? this.gender,
-        birthDate: birthDate ?? this.birthDate,
-        avatar: clearAvatar ? null : (avatar ?? this.avatar),
-        address: address ?? this.address,
-        city: city ?? this.city,
-        province: province ?? this.province,
-        postalCode: postalCode ?? this.postalCode,
-      );
+  }) => UserModel(
+    id: id,
+    name: name ?? this.name,
+    email: email ?? this.email,
+    phone: phone ?? this.phone,
+    role: role,
+    fullName: fullName ?? this.fullName,
+    gender: gender ?? this.gender,
+    birthDate: birthDate ?? this.birthDate,
+    avatar: clearAvatar ? null : (avatar ?? this.avatar),
+    address: address ?? this.address,
+    city: city ?? this.city,
+    province: province ?? this.province,
+    postalCode: postalCode ?? this.postalCode,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'role': role,
-        'full_name': fullName,
-        'gender': gender,
-        'birth_date': birthDate,
-        'avatar': avatar,
-        'address': address,
-        'city': city,
-        'province': province,
-        'postal_code': postalCode,
-      };
+    'id': id,
+    'name': name,
+    'email': email,
+    'phone': phone,
+    'role': role,
+    'full_name': fullName,
+    'gender': gender,
+    'birth_date': birthDate,
+    'avatar': avatar,
+    'address': address,
+    'city': city,
+    'province': province,
+    'postal_code': postalCode,
+  };
 }

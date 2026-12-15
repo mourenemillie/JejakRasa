@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
+
 import '../services/api_service.dart';
+import '../services/session_service.dart';
 
 class SplashViewModel extends ChangeNotifier {
   /// Menentukan halaman tujuan setelah splash.
@@ -12,7 +14,8 @@ class SplashViewModel extends ChangeNotifier {
 
     if (loggedIn) {
       _refreshInBackground(); // sengaja tidak di-await
-      return '/home';
+      final user = await SessionService.getUser();
+      return user?.isAdmin == true ? '/admin' : '/home';
     }
     return '/login';
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../theme.dart';
+import '../viewmodels/cart_viewmodel.dart';
 import '../viewmodels/edit_profile_viewmodel.dart';
 import '../viewmodels/profile_viewmodel.dart';
 import 'edit_profile_screen.dart';
@@ -56,11 +58,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         content: const Text('Yakin ingin keluar dari akun?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
           ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Keluar')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Keluar'),
+          ),
         ],
       ),
     );
@@ -68,6 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     await context.read<ProfileViewModel>().logout();
     if (!mounted) return;
+    context.read<CartViewModel>().clearLocal();
     Navigator.pushNamedAndRemoveUntil(context, '/login', (r) => false);
   }
 
@@ -109,22 +114,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 12),
                 Center(
-                  child: Text(user.name,
-                      style: Theme.of(context).textTheme.titleLarge),
+                  child: Text(
+                    user.name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 _InfoTile(Icons.email_outlined, 'Email', user.email),
                 _InfoTile(Icons.phone_outlined, 'No. HP', user.phone),
                 _InfoTile(Icons.badge_outlined, 'Nama lengkap', user.fullName),
-                _InfoTile(Icons.wc_outlined, 'Jenis kelamin',
-                    _genderLabel(user.gender)),
-                _InfoTile(Icons.cake_outlined, 'Tanggal lahir',
-                    user.birthDate?.split('T').first),
+                _InfoTile(
+                  Icons.wc_outlined,
+                  'Jenis kelamin',
+                  _genderLabel(user.gender),
+                ),
+                _InfoTile(
+                  Icons.cake_outlined,
+                  'Tanggal lahir',
+                  user.birthDate?.split('T').first,
+                ),
                 _InfoTile(Icons.home_outlined, 'Alamat', user.address),
                 _InfoTile(Icons.location_city_outlined, 'Kota', user.city),
                 _InfoTile(Icons.map_outlined, 'Provinsi', user.province),
-                _InfoTile(Icons.markunread_mailbox_outlined, 'Kode pos',
-                    user.postalCode),
+                _InfoTile(
+                  Icons.markunread_mailbox_outlined,
+                  'Kode pos',
+                  user.postalCode,
+                ),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
                   onPressed: _openEdit,

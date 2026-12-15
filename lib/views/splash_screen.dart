@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
+
+import '../config/app_config.dart';
 import '../viewmodels/splash_viewmodel.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -34,16 +36,24 @@ class _SplashScreenState extends State<SplashScreen> {
               'assets/lottie/splash.json',
               width: 220,
               height: 220,
-              errorBuilder: (_, _, _) => Icon(Icons.cake,
-                  size: 96, color: Theme.of(context).colorScheme.primary),
+              fit: BoxFit.contain,
+              repeat: true,
+              errorBuilder: (_, _, _) => Icon(
+                Icons.cake,
+                size: 96,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
-              'Jejak Rasa',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineMedium
+              AppConfig.appName,
+              style: Theme.of(context).textTheme.headlineMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              AppConfig.tagline,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),

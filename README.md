@@ -1,17 +1,14 @@
-# jejak_rasa
+# Rootie / House of Rooties
 
-A new Flutter project.
+Aplikasi Flutter toko kue dan dessert.
 
-## Getting Started
+## Konfigurasi
 
-This project is a starting point for a Flutter application.
+Konfigurasi nama aplikasi, prefix kelompok, data toko, dan API key berada di
+`lib/config/app_config.dart`. Kredensial admin tidak di-hardcode; autentikasi
+menggunakan kredensial yang disediakan pengguna.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Aplikasi hanya mendukung pemesanan online melalui Pickup atau Delivery.
+Keranjang dikelola lokal dan dikosongkan lewat `DELETE /cart` setelah checkout
+dikonfirmasi. Checkout serta status pesanan adalah simulasi UI; aplikasi tidak
+mengirim permintaan pembuatan pesanan.

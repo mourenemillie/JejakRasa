@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../config/app_config.dart';
+import '../services/session_service.dart';
 import '../viewmodels/login_viewmodel.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -29,10 +32,14 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
 
     if (ok) {
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (r) => false);
+      final user = await SessionService.getUser();
+      if (!mounted) return;
+      final route = user?.isAdmin == true ? '/admin' : '/home';
+      Navigator.pushNamedAndRemoveUntil(context, route, (r) => false);
     } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(vm.errorMessage ?? 'Gagal login')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(vm.errorMessage ?? 'Gagal login')));
     }
   }
 
@@ -49,10 +56,17 @@ class _LoginScreenState extends State<LoginScreen> {
               key: _formKey,
               child: Column(
                 children: [
-                  Icon(Icons.cake, size: 72, color: Theme.of(context).colorScheme.primary),
+                  Icon(
+                    Icons.cake,
+                    size: 72,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   const SizedBox(height: 8),
-                  Text('Selamat Datang',
-                      style: Theme.of(context).textTheme.headlineSmall),
+                  Text(
+                    'Selamat Datang di ${AppConfig.appName}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
                   const SizedBox(height: 4),
                   const Text('Masuk untuk memesan dessert favoritmu'),
                   const SizedBox(height: 32),
@@ -79,9 +93,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       labelText: 'Password',
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
-                        icon: Icon(vm.obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility),
+                        icon: Icon(
+                          vm.obscurePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
                         onPressed: vm.togglePassword,
                       ),
                     ),
@@ -99,7 +115,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? const SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : const Text('Masuk'),
                     ),

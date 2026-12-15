@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../viewmodels/edit_profile_viewmodel.dart';
 import 'widgets/editable_avatar.dart';
 
@@ -160,8 +161,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   controller: _birthC,
                   readOnly: true,
                   onTap: _pickDate,
-                  decoration:
-                      _dec('Tanggal lahir', Icons.calendar_today_outlined),
+                  decoration: _dec(
+                    'Tanggal lahir',
+                    Icons.calendar_today_outlined,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -183,8 +186,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 TextFormField(
                   controller: _postalC,
                   keyboardType: TextInputType.number,
-                  decoration:
-                      _dec('Kode pos', Icons.markunread_mailbox_outlined),
+                  decoration: _dec(
+                    'Kode pos',
+                    Icons.markunread_mailbox_outlined,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(
@@ -197,7 +202,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             width: 22,
                             height: 22,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Text('Simpan'),
                   ),

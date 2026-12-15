@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../../theme.dart';
+import 'network_image_view.dart';
 
 /// Avatar profil yang bisa ditekan untuk menambah, mengganti, atau menghapus foto.
 class EditableAvatar extends StatelessWidget {
@@ -22,8 +24,7 @@ class EditableAvatar extends StatelessWidget {
     this.radius = 48,
   });
 
-  bool get _hasAvatar =>
-      avatarUrl != null && avatarUrl!.startsWith('http');
+  bool get _hasAvatar => avatarUrl != null && avatarUrl!.startsWith('http');
 
   Future<void> _pickAndUpload(BuildContext context, ImageSource source) async {
     XFile? file;
@@ -91,9 +92,8 @@ class EditableAvatar extends StatelessWidget {
   }
 
   void _showSnack(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _showOptions(BuildContext context) async {
@@ -119,8 +119,10 @@ class EditableAvatar extends StatelessWidget {
             ),
             if (_hasAvatar)
               ListTile(
-                leading:
-                    const Icon(Icons.delete_outline, color: AppColors.accent),
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.accent,
+                ),
                 title: const Text(
                   'Hapus Foto',
                   style: TextStyle(color: AppColors.accent),
@@ -142,11 +144,7 @@ class EditableAvatar extends StatelessWidget {
   }
 
   Widget _defaultIcon() {
-    return Icon(
-      Icons.person,
-      size: radius,
-      color: AppColors.textSecondary,
-    );
+    return Icon(Icons.person, size: radius, color: AppColors.textSecondary);
   }
 
   @override
@@ -170,16 +168,18 @@ class EditableAvatar extends StatelessWidget {
               ),
               child: ClipOval(
                 child: _hasAvatar
-                    ? Image.network(
-                        avatarUrl!,
-                        key: ValueKey(avatarUrl),
-                        width: diameter,
-                        height: diameter,
+                    ? NetworkImageView(
+                        imageUrl: avatarUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, error, _) {
-                          debugPrint('Gagal memuat avatar ($avatarUrl): $error');
-                          return Center(child: _defaultIcon());
-                        },
+                        borderRadius: BorderRadius.circular(radius),
+                        placeholderBuilder: () => const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                        fallbackBuilder: () => Center(child: _defaultIcon()),
                       )
                     : Center(child: _defaultIcon()),
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/user_model.dart';
 import '../services/api_service.dart';
 
@@ -58,7 +59,8 @@ mixin AvatarViewModelMixin on SafeNotifier {
       }
       currentUser = updated;
       if (requireAvatar && (newUrl == null || newUrl.isEmpty)) {
-        errorMessage = 'Upload berhasil, tapi URL foto tidak diterima dari server.';
+        errorMessage =
+            'Upload berhasil, tapi URL foto tidak diterima dari server.';
         isLoading = false;
         notifyListeners();
         return false;

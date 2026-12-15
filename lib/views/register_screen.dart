@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../viewmodels/register_viewmodel.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -42,19 +43,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     final messenger = ScaffoldMessenger.of(context);
     if (ok) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Registrasi berhasil, silakan login.')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Registrasi berhasil, silakan login.')),
+      );
       Navigator.pop(context); // kembali ke halaman login
     } else {
       messenger.showSnackBar(
-          SnackBar(content: Text(vm.errorMessage ?? 'Registrasi gagal')));
+        SnackBar(content: Text(vm.errorMessage ?? 'Registrasi gagal')),
+      );
     }
   }
 
-  InputDecoration _dec(String label, IconData icon) => InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-      );
+  InputDecoration _dec(String label, IconData icon) =>
+      InputDecoration(labelText: label, prefixIcon: Icon(icon));
 
   @override
   Widget build(BuildContext context) {
@@ -104,9 +105,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   obscureText: vm.obscurePassword,
                   decoration: _dec('Password', Icons.lock_outline).copyWith(
                     suffixIcon: IconButton(
-                      icon: Icon(vm.obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility),
+                      icon: Icon(
+                        vm.obscurePassword
+                            ? Icons.visibility_off
+                            : Icons.visibility,
+                      ),
                       onPressed: vm.togglePassword,
                     ),
                   ),
@@ -120,8 +123,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 TextFormField(
                   controller: _confirmC,
                   obscureText: vm.obscurePassword,
-                  decoration:
-                      _dec('Konfirmasi password', Icons.lock_reset_outlined),
+                  decoration: _dec(
+                    'Konfirmasi password',
+                    Icons.lock_reset_outlined,
+                  ),
                   validator: (v) =>
                       v != _passC.text ? 'Password tidak sama' : null,
                 ),
@@ -135,7 +140,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ? const SizedBox(
                             width: 22,
                             height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Text('Daftar'),
                   ),
