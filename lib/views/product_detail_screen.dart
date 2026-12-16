@@ -40,6 +40,7 @@ class ProductDetailScreen extends StatefulWidget {
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   double _buttonScale = 1.0;
+  bool _isAdding = false;
 
   @override
   void initState() {
@@ -50,18 +51,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _onAddToCart(ProductModel product, int qty) async {
-    setState(() => _buttonScale = 0.94);
+    if (_isAdding) return; // <-- TAMBAHAN BARU
+
+    setState(() {
+      _buttonScale = 0.94;
+      _isAdding = true; // <-- TAMBAHAN BARU
+    });
     await Future<void>.delayed(const Duration(milliseconds: 110));
     if (!mounted) return;
     setState(() => _buttonScale = 1.0);
 
-    final added = context.read<CartViewModel>().addProduct(product, qty);
+   final cart = context.read<CartViewModel>(); // <-- DIUBAH
+    final added = await cart.addProduct(product, qty); // <-- DIUBAH (ditambah await)
+    if (!mounted) return; // <-- TAMBAHAN BARU
+
+    setState(() => _isAdding = false); // <-- TAMBAHAN BARU
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           added
               ? '$qty x ${product.name} ditambahkan ke keranjang.'
-              : 'Jumlah melebihi stok yang tersedia.',
+              : (cart.errorMessage ?? 'Jumlah melebihi stok yang tersedia.'), // <-- DIUBAH
         ),
       ),
     );
@@ -349,12 +360,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   child: SizedBox(
                     height: 48,
                     child: ElevatedButton.icon(
-                      onPressed: available
+                      onPressed: (available && !_isAdding) // <-- DIUBAH
                           ? () => _onAddToCart(product, vm.quantity)
                           : null,
-                      icon: const Icon(Icons.shopping_bag_outlined, size: 19),
+                      icon: _isAdding // <-- DIUBAH
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.shopping_bag_outlined, size: 19),
                       label: Text(
-                        available ? 'Tambah ke Keranjang' : 'Stok Habis',
+                        !available // <-- DIUBAH
+                            ? 'Stok Habis'
+                            : (_isAdding
+                                ? 'Menambahkan...'
+                                : 'Tambah ke Keranjang'),
                       ),
                     ),
                   ),

@@ -9,6 +9,7 @@ import 'viewmodels/cart_viewmodel.dart';
 import 'viewmodels/home_viewmodel.dart';
 import 'viewmodels/login_viewmodel.dart';
 import 'viewmodels/admin_viewmodel.dart';
+import 'viewmodels/notification_viewmodel.dart';
 import 'viewmodels/profile_viewmodel.dart';
 import 'viewmodels/register_viewmodel.dart';
 import 'viewmodels/search_viewmodel.dart';
@@ -29,8 +30,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CartViewModel(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => CartViewModel()),
+        ChangeNotifierProvider(create: (_) => NotificationViewModel()),
+      ],
       child: MaterialApp(
         title: AppConfig.appName,
         debugShowCheckedModeBanner: false,
