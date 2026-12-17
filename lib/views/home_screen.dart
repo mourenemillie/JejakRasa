@@ -5,6 +5,7 @@ import '../models/product_model.dart';
 import '../theme.dart';
 import '../viewmodels/cart_viewmodel.dart';
 import '../viewmodels/home_viewmodel.dart';
+import '../viewmodels/notification_viewmodel.dart';
 import '../viewmodels/profile_viewmodel.dart';
 import 'category_products_screen.dart';
 import 'cart_screen.dart';
@@ -72,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final vm = context.watch<HomeViewModel>();
     final cartCount = context.watch<CartViewModel>().itemCount;
+    final unread = context.watch<NotificationViewModel>().unreadCount;
     final products = vm.products;
 
     return Scaffold(
@@ -335,9 +337,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             label: 'Keranjang',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.notifications_none_rounded),
-            selectedIcon: Icon(Icons.notifications_rounded),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              backgroundColor: AppColors.primary,
+              child: const Icon(Icons.notifications_none_rounded),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              backgroundColor: AppColors.primary,
+              child: const Icon(Icons.notifications_rounded),
+            ),
             label: 'Notifikasi',
           ),
           const NavigationDestination(

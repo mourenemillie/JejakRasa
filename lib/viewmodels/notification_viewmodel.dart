@@ -1,243 +1,125 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/api_service.dart';
+import '../models/notification_model.dart';
+import 'base_viewmodel.dart';
 
-class NotificationItemModel {
-  final String id;
-  final String title;
-  final String message;
-  final String type;
-  final bool isRead;
-  final String createdAt;
-  final bool isLocalOrder;
-  final Map<String, dynamic>? orderDetail;
+class NotificationViewModel extends ChangeNotifier with SafeNotifier {
+  static const _key = 'notifications';
+  static const _maxItems = 50;
 
-  const NotificationItemModel({
-    required this.id,
-    required this.title,
-    required this.message,
-    this.type = 'order',
-    this.isRead = false,
-    required this.createdAt,
-    this.isLocalOrder = false,
-    this.orderDetail,
-  });
+  List<NotificationModel> items = [];
+  final List<Timer> _timers = [];
 
-  NotificationItemModel copyWith({bool? isRead}) {
-    return NotificationItemModel(
-      id: id,
-      title: title,
-      message: message,
-      type: type,
-      isRead: isRead ?? this.isRead,
-      createdAt: createdAt,
-      isLocalOrder: isLocalOrder,
-      orderDetail: orderDetail,
-    );
-  }
+  int get unreadCount => items.where((n) => !n.isRead).length;
 
-  factory NotificationItemModel.fromApi(Map<String, dynamic> json) {
-    return NotificationItemModel(
-      id: json['id'].toString(),
-      title: json['title']?.toString() ?? 'Notifikasi',
-      message: json['message']?.toString() ?? '',
-      type: json['type']?.toString() ?? 'info',
-      isRead: json['is_read'] == true || json['is_read'] == 1,
-      createdAt: json['created_at']?.toString() ?? '',
-      isLocalOrder: false,
-    );
-  }
-
-  Map<String, dynamic> toLocalJson() => {
-        'id': id,
-        'title': title,
-        'message': message,
-        'type': type,
-        'is_read': isRead,
-        'created_at': createdAt,
-        'is_local_order': true,
-        'order_detail': orderDetail,
-      };
-
-  factory NotificationItemModel.fromLocalJson(Map<String, dynamic> json) {
-    return NotificationItemModel(
-      id: json['id']?.toString() ?? '',
-      title: json['title']?.toString() ?? 'Pesanan Diterima',
-      message: json['message']?.toString() ?? '',
-      type: json['type']?.toString() ?? 'order',
-      isRead: json['is_read'] == true,
-      createdAt: json['created_at']?.toString() ?? '',
-      isLocalOrder: true,
-      orderDetail: json['order_detail'] as Map<String, dynamic>?,
-    );
-  }
-}
-
-class NotificationViewModel extends ChangeNotifier {
-  static const _localStorageKey = 'mola_local_order_notifications';
-
-  final List<NotificationItemModel> _localItems = [];
-  final List<NotificationItemModel> _serverItems = [];
-  bool _isLoading = false;
-  String? _errorMessage;
-
-  bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
-
-  List<NotificationItemModel> get items => [..._localItems, ..._serverItems];
-
-  int get unreadCount => items.where((item) => !item.isRead).length;
-
-  NotificationViewModel() {
-    loadAll();
-  }
-
-  Future<void> loadAll({bool silent = false}) async {
-    if (!silent) {
-      _isLoading = true;
-      _errorMessage = null;
-      notifyListeners();
-    }
-
-    await _loadLocalFromPrefs();
-
-    try {
-      final response = await ApiService.instance.dio.get('/notifications');
-      final rawData = response.data;
-      if (rawData is Map<String, dynamic> && rawData['data'] is List) {
-        final rawList = rawData['data'] as List;
-        _serverItems.clear();
-        for (final item in rawList) {
-          if (item is Map<String, dynamic>) {
-            _serverItems.add(NotificationItemModel.fromApi(item));
-          }
-        }
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final list = jsonDecode(raw) as List;
+        items = list
+            .map((e) => NotificationModel.fromJson(
+                  Map<String, dynamic>.from(e as Map)))
+            .toList();
+      } catch (_) {
+        items = [];
       }
-    } catch (e) {
-      _errorMessage = ApiService.errorMessage(e);
-    } finally {
-      if (!silent) _isLoading = false;
-      notifyListeners();
     }
+    notifyListeners();
   }
 
-  /// Simpan bukti pesanan dari CartScreen ke notifikasi lokal HP
-  Future<void> addLocalOrderNotification({
-    required String summary,
-    required double total,
-    required String fulfillment,
-    required String fulfillmentDetails,
-    required String paymentMethod,
-    required String notes,
-    required List<dynamic> lineItems,
-  }) async {
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _key,
+      jsonEncode(items.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  void add({
+    required String title,
+    required String body,
+    NotificationType type = NotificationType.info,
+  }) {
     final now = DateTime.now();
-    final formattedTime =
-        '${now.day}/${now.month}/${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-
-    final newItem = NotificationItemModel(
-      id: 'local_${now.millisecondsSinceEpoch}',
-      title: 'Pesananmu Diterima!',
-      message: '$summary • Total Rp ${total.round()} ($fulfillment)',
-      type: 'order',
-      isRead: false,
-      createdAt: formattedTime,
-      isLocalOrder: true,
-      orderDetail: {
-        'items': lineItems,
-        'total': total,
-        'fulfillment': fulfillment,
-        'fulfillment_details': fulfillmentDetails,
-        'payment_method': paymentMethod,
-        'notes': notes,
-      },
+    items.insert(
+      0,
+      NotificationModel(
+        id: now.microsecondsSinceEpoch.toString(),
+        title: title,
+        body: body,
+        type: type,
+        createdAt: now,
+      ),
     );
-
-    _localItems.insert(0, newItem);
+    if (items.length > _maxItems) items = items.sublist(0, _maxItems);
     notifyListeners();
-    await _saveLocalToPrefs();
+    _save();
   }
 
-  /// Tandai satu notifikasi sudah dibaca (lokal maupun server)
-  Future<void> markAsRead(NotificationItemModel item) async {
-    if (item.isRead) return;
-
-    if (item.isLocalOrder) {
-      final index = _localItems.indexWhere((e) => e.id == item.id);
-      if (index != -1) {
-        _localItems[index] = _localItems[index].copyWith(isRead: true);
-        notifyListeners();
-        await _saveLocalToPrefs();
-      }
-      return;
-    }
-
-    try {
-      await ApiService.instance.dio.put('/notifications/${item.id}/read');
-      final index = _serverItems.indexWhere((e) => e.id == item.id);
-      if (index != -1) {
-        _serverItems[index] = _serverItems[index].copyWith(isRead: true);
-        notifyListeners();
-      }
-    } catch (_) {}
-  }
-
-  /// Tandai semua sudah dibaca
-  Future<void> markAllAsRead() async {
-    for (var i = 0; i < _localItems.length; i++) {
-      _localItems[i] = _localItems[i].copyWith(isRead: true);
-    }
-    await _saveLocalToPrefs();
-
-    for (var i = 0; i < _serverItems.length; i++) {
-      _serverItems[i] = _serverItems[i].copyWith(isRead: true);
-    }
+  void markAsRead(String id) {
+    final i = items.indexWhere((n) => n.id == id);
+    if (i == -1 || items[i].isRead) return;
+    items[i] = items[i].copyWith(isRead: true);
     notifyListeners();
-
-    try {
-      await ApiService.instance.dio.put('/notifications/read-all');
-    } catch (_) {}
+    _save();
   }
 
-  /// Hapus satu notifikasi
-  Future<void> deleteNotification(NotificationItemModel item) async {
-    if (item.isLocalOrder) {
-      _localItems.removeWhere((e) => e.id == item.id);
-      notifyListeners();
-      await _saveLocalToPrefs();
-      return;
-    }
-
-    try {
-      await ApiService.instance.dio.delete('/notifications/${item.id}');
-      _serverItems.removeWhere((e) => e.id == item.id);
-      notifyListeners();
-    } catch (e) {
-      _errorMessage = ApiService.errorMessage(e);
-      notifyListeners();
-    }
+  void markAllAsRead() {
+    items = items.map((n) => n.copyWith(isRead: true)).toList();
+    notifyListeners();
+    _save();
   }
 
-  Future<void> _loadLocalFromPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final rawList = prefs.getStringList(_localStorageKey) ?? [];
-    _localItems
-      ..clear()
-      ..addAll(
-        rawList.map(
-          (str) => NotificationItemModel.fromLocalJson(
-            jsonDecode(str) as Map<String, dynamic>,
-          ),
-        ),
+  void remove(String id) {
+    items.removeWhere((n) => n.id == id);
+    notifyListeners();
+    _save();
+  }
+
+  /// MOCK: tidak ada endpoint pesanan di server, jadi status pesanan
+  /// disimulasikan dengan Timer. Jeda sengaja singkat untuk demo.
+  /// Nanti diganti notifikasi dari server (FCM).
+  void simulateOrder({required bool isPickup, required String details}) {
+    add(
+      title: 'Pesananmu diterima',
+      body: 'Terima kasih sudah memesan di Rootie.',
+      type: NotificationType.order,
+    );
+    if (isPickup) {
+      add(
+        title: 'Pengingat pickup',
+        body: 'Jangan lupa ambil pesananmu: $details',
+        type: NotificationType.pickup,
       );
+    }
+    void later(int seconds, String title, String body) {
+      _timers.add(Timer(Duration(seconds: seconds), () {
+        add(title: title, body: body, type: NotificationType.order);
+      }));
+    }
+
+    later(10, 'Pesananmu sedang dibuat', 'Kue-kue sedang disiapkan.');
+    later(
+      25,
+      isPickup ? 'Pesanan siap diambil' : 'Pesanan sedang diantar',
+      isPickup
+          ? 'Pesananmu sudah siap, silakan datang ke toko.'
+          : 'Kurir sedang menuju alamatmu.',
+    );
+    later(40, 'Pesanan selesai', 'Pesanan selesai, terima kasih!');
   }
 
-  Future<void> _saveLocalToPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final encoded = _localItems.map((e) => jsonEncode(e.toLocalJson())).toList();
-    await prefs.setStringList(_localStorageKey, encoded);
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    super.dispose();
   }
 }
