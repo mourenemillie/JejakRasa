@@ -5,9 +5,11 @@ import '../models/product_model.dart';
 import '../theme.dart';
 import '../viewmodels/cart_viewmodel.dart';
 import '../viewmodels/home_viewmodel.dart';
+import '../viewmodels/notification_viewmodel.dart';
 import '../viewmodels/profile_viewmodel.dart';
 import 'category_products_screen.dart';
 import 'cart_screen.dart';
+import 'notification_screen.dart';
 import 'product_detail_screen.dart';
 import 'profile_screen.dart';
 import 'widgets/catalog_state_views.dart';
@@ -29,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<HomeViewModel>().loadInitial();
+      context.read<CartViewModel>().fetchCart(); // Sinkron badge keranjang dari server
     });
   }
 
@@ -50,14 +53,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _quickAddToCart(ProductModel product) {
-    final added = context.read<CartViewModel>().addProduct(product, 1);
+  Future<void> _quickAddToCart(ProductModel product) async {
+    final cart = context.read<CartViewModel>();
+    final added = await cart.addProduct(product, 1);
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           added
               ? '${product.name} ditambahkan ke keranjang.'
-              : 'Stok ${product.name} tidak mencukupi.',
+              : (cart.errorMessage ?? 'Stok ${product.name} tidak mencukupi.'),
         ),
       ),
     );
@@ -67,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final vm = context.watch<HomeViewModel>();
     final cartCount = context.watch<CartViewModel>().itemCount;
+    final unread = context.watch<NotificationViewModel>().unreadCount;
     final products = vm.products;
 
     return Scaffold(
@@ -215,86 +222,86 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                  if (vm.isLoading && products.isEmpty)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (vm.errorMessage != null && products.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: CatalogStateView(
-                        icon: Icons.cloud_off_rounded,
-                        title: 'Gagal memuat menu',
-                        subtitle: vm.errorMessage!,
-                        actionLabel: 'Coba Lagi',
-                        onAction: vm.loadInitial,
-                      ),
-                    )
-                  else if (products.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: CatalogStateView(
-                        icon: Icons.bakery_dining_outlined,
-                        badgeColor: AppColors.pastelPeach,
-                        title: 'Belum ada menu di kategori ini',
-                        subtitle: 'Coba pilih kategori lain atau tarik ke bawah untuk memuat ulang.',
-                        actionLabel: vm.selectedCategoryId != null
-                            ? 'Tampilkan Semua'
-                            : null,
-                        onAction: vm.selectedCategoryId != null
-                            ? () => vm.selectCategory(null)
-                            : null,
-                      ),
-                    )
-                  else ...[
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      sliver: SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
-                              childAspectRatio: 0.78,
-                            ),
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final item = products[index];
-                          return ProductCard(
-                            product: item,
-                            onTap: () => _openProductDetail(item),
-                            onAddToCart: () => _quickAddToCart(item),
-                          );
-                        }, childCount: products.length),
-                      ),
+                if (vm.isLoading && products.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (vm.errorMessage != null && products.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: CatalogStateView(
+                      icon: Icons.cloud_off_rounded,
+                      title: 'Gagal memuat menu',
+                      subtitle: vm.errorMessage!,
+                      actionLabel: 'Coba Lagi',
+                      onAction: vm.loadInitial,
                     ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-                        child: vm.hasMore
-                            ? OutlinedButton(
-                                onPressed: vm.isLoadingMore
-                                    ? null
-                                    : vm.loadMore,
-                                child: vm.isLoadingMore
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Text('Muat Menu Lainnya'),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
+                  )
+                else if (products.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: CatalogStateView(
+                      icon: Icons.bakery_dining_outlined,
+                      badgeColor: AppColors.pastelPeach,
+                      title: 'Belum ada menu di kategori ini',
+                      subtitle:
+                          'Coba pilih kategori lain atau tarik ke bawah untuk memuat ulang.',
+                      actionLabel: vm.selectedCategoryId != null
+                          ? 'Tampilkan Semua'
+                          : null,
+                      onAction: vm.selectedCategoryId != null
+                          ? () => vm.selectCategory(null)
+                          : null,
                     ),
-                  ],
+                  )
+                else ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 0.78,
+                      ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final item = products[index];
+                        return ProductCard(
+                          product: item,
+                          onTap: () => _openProductDetail(item),
+                          onAddToCart: () => _quickAddToCart(item),
+                        );
+                      }, childCount: products.length),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                      child: vm.hasMore
+                          ? OutlinedButton(
+                              onPressed:
+                                  vm.isLoadingMore ? null : vm.loadMore,
+                              child: vm.isLoadingMore
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text('Muat Menu Lainnya'),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
+          ),
           const CartScreen(),
-          const _NotificationsScreen(),
+          const NotificationScreen(),
           ChangeNotifierProvider(
             create: (_) => ProfileViewModel(),
             child: const ProfileScreen(),
@@ -330,9 +337,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             label: 'Keranjang',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.notifications_none_rounded),
-            selectedIcon: Icon(Icons.notifications_rounded),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              backgroundColor: AppColors.primary,
+              child: const Icon(Icons.notifications_none_rounded),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              backgroundColor: AppColors.primary,
+              child: const Icon(Icons.notifications_rounded),
+            ),
             label: 'Notifikasi',
           ),
           const NavigationDestination(
@@ -342,18 +359,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _NotificationsScreen extends StatelessWidget {
-  const _NotificationsScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notifikasi')),
-      body: const Center(child: Text('Belum ada notifikasi.')),
     );
   }
 }
@@ -395,8 +400,8 @@ class _HomeHeader extends StatelessWidget {
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textPrimary.withValues(alpha: 0.78),
-                ),
+                      color: AppColors.textPrimary.withValues(alpha: 0.78),
+                    ),
               ),
             ],
           ),
@@ -546,9 +551,9 @@ class _PromoHighlightBanner extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text(
+                  child: const Text(
                     'Rekomendasi Hari Ini',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppColors.secondary,
@@ -560,7 +565,9 @@ class _PromoHighlightBanner extends StatelessWidget {
                   item?.name ?? 'Manisnya Hari Ini Menantimu',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
                       ?.copyWith(fontSize: 18),
                 ),
                 const SizedBox(height: 4),
@@ -570,7 +577,9 @@ class _PromoHighlightBanner extends StatelessWidget {
                       : 'Pilih dessert dan minuman favoritmu sekarang.',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
                       ?.copyWith(color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 12),
