@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
@@ -29,6 +29,11 @@ class _CartScreenState extends State<CartScreen> {
   void initState() {
     super.initState();
     _loadProfileAddress();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CartViewModel>().fetchCart();
+      }
+    });
   }
 
   @override
@@ -136,20 +141,29 @@ class _CartScreenState extends State<CartScreen> {
 
     final receipt = List<CartLine>.of(cart.lines);
     final total = cart.total;
+    final fulfillment = _fulfillmentLabel;
     final fulfillmentDetails = _method == _FulfillmentMethod.pickup
         ? '${_pickupDate!.day}/${_pickupDate!.month}/${_pickupDate!.year}, ${_pickupTime!.format(context)}'
         : _addressController.text.trim();
+    final paymentMethod = _paymentMethod;
     final notes = _notesController.text.trim();
+
     setState(() => _isSubmitting = true);
     try {
       await cart.checkout();
       if (!mounted) return;
-
-      // Buat notifikasi status pesanan (simulasi).
       context.read<NotificationViewModel>().simulateOrder(
-        isPickup: _method == _FulfillmentMethod.pickup,
-        details: fulfillmentDetails,
-      );
+            isPickup: _method == _FulfillmentMethod.pickup,
+            details: fulfillmentDetails,
+          );
+
+      setState(() {
+        _pickupDate = null;
+        _pickupTime = null;
+        _notesController.clear();
+        _method = _FulfillmentMethod.pickup;
+        _paymentMethod = 'QRIS';
+      });
 
       await Navigator.push(
         context,
@@ -157,9 +171,9 @@ class _CartScreenState extends State<CartScreen> {
           builder: (_) => _OrderSuccessScreen(
             lines: receipt,
             total: total,
-            fulfillment: _fulfillmentLabel,
+            fulfillment: fulfillment,
             fulfillmentDetails: fulfillmentDetails,
-            paymentMethod: _paymentMethod,
+            paymentMethod: paymentMethod,
             notes: notes,
           ),
         ),
@@ -181,151 +195,191 @@ class _CartScreenState extends State<CartScreen> {
     final cart = context.watch<CartViewModel>();
     return Scaffold(
       appBar: AppBar(title: const Text('Keranjang')),
-      body: cart.lines.isEmpty
-          ? const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.shopping_bag_outlined,
-                    size: 56,
-                    color: AppColors.primary,
-                  ),
-                  SizedBox(height: 12),
-                  Text('Keranjangmu masih kosong'),
-                ],
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                ...cart.lines.map((line) => _CartLineTile(line: line)),
-                const SizedBox(height: 14),
-                Text(
-                  'Penerimaan Pesanan',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                SegmentedButton<_FulfillmentMethod>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _FulfillmentMethod.pickup,
-                      label: Text('Pickup'),
-                      icon: Icon(Icons.storefront_outlined),
-                    ),
-                    ButtonSegment(
-                      value: _FulfillmentMethod.delivery,
-                      label: Text('Delivery'),
-                      icon: Icon(Icons.delivery_dining_outlined),
-                    ),
-                  ],
-                  selected: {_method},
-                  onSelectionChanged: (value) {
-                    setState(() => _method = value.first);
-                  },
-                ),
-                const SizedBox(height: 16),
-                if (_method == _FulfillmentMethod.pickup) ...[
-                  OutlinedButton.icon(
-                    onPressed: _choosePickupDate,
-                    icon: const Icon(Icons.calendar_today_outlined),
-                    label: Text(
-                      _pickupDate == null
-                          ? 'Pilih tanggal ambil'
-                          : 'Tanggal: ${_pickupDate!.day}/${_pickupDate!.month}/${_pickupDate!.year}',
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _choosePickupTime,
-                    icon: const Icon(Icons.access_time),
-                    label: Text(
-                      _pickupTime == null
-                          ? 'Pilih jam ambil'
-                          : 'Jam: ${_pickupTime!.format(context)}',
-                    ),
-                  ),
-                ] else
-                  TextField(
-                    controller: _addressController,
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Alamat delivery',
-                      hintText: 'Masukkan alamat lengkap',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _notesController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Catatan pesanan (opsional)',
-                    hintText: 'Contoh: less ice, tulisan di kue',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Metode Pembayaran',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: ['QRIS', 'Transfer', 'E-wallet']
-                      .map(
-                        (method) => ChoiceChip(
-                          label: Text(method),
-                          selected: _paymentMethod == method,
-                          onSelected: (_) =>
-                              setState(() => _paymentMethod = method),
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Total Pesanan'),
-                    Text(
-                      _formatRupiah(cart.total),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+      body: cart.isLoading && cart.lines.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : cart.lines.isEmpty
+              ? const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 56,
                         color: AppColors.primary,
-                        fontWeight: FontWeight.w800,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : () => _placeOrder(cart),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Pesan'),
+                      SizedBox(height: 12),
+                      Text('Keranjangmu masih kosong'),
+                    ],
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: () => cart.fetchCart(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                    children: [
+                      ...cart.lines.map((line) => _CartLineTile(line: line)),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Penerimaan Pesanan',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<_FulfillmentMethod>(
+                        segments: const [
+                          ButtonSegment(
+                            value: _FulfillmentMethod.pickup,
+                            label: Text('Pickup'),
+                            icon: Icon(Icons.storefront_outlined),
+                          ),
+                          ButtonSegment(
+                            value: _FulfillmentMethod.delivery,
+                            label: Text('Delivery'),
+                            icon: Icon(Icons.delivery_dining_outlined),
+                          ),
+                        ],
+                        selected: {_method},
+                        onSelectionChanged: (value) {
+                          setState(() => _method = value.first);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      if (_method == _FulfillmentMethod.pickup) ...[
+                        OutlinedButton.icon(
+                          onPressed: _choosePickupDate,
+                          icon: const Icon(Icons.calendar_today_outlined),
+                          label: Text(
+                            _pickupDate == null
+                                ? 'Pilih tanggal ambil'
+                                : 'Tanggal: ${_pickupDate!.day}/${_pickupDate!.month}/${_pickupDate!.year}',
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _choosePickupTime,
+                          icon: const Icon(Icons.access_time),
+                          label: Text(
+                            _pickupTime == null
+                                ? 'Pilih jam ambil'
+                                : 'Jam: ${_pickupTime!.format(context)}',
+                          ),
+                        ),
+                      ] else
+                        TextField(
+                          controller: _addressController,
+                          minLines: 2,
+                          maxLines: 4,
+                          decoration: const InputDecoration(
+                            labelText: 'Alamat delivery',
+                            hintText: 'Masukkan alamat lengkap',
+                            alignLabelWithHint: true,
+                          ),
+                        ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _notesController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Catatan pesanan (opsional)',
+                          hintText: 'Contoh: less ice, tulisan di kue',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Metode Pembayaran',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: ['QRIS', 'Transfer', 'E-wallet']
+                            .map(
+                              (method) => ChoiceChip(
+                                label: Text(method),
+                                selected: _paymentMethod == method,
+                                onSelected: (_) =>
+                                    setState(() => _paymentMethod = method),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Total Pesanan'),
+                          Text(
+                            _formatRupiah(cart.total),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed:
+                              _isSubmitting ? null : () => _placeOrder(cart),
+                          child: _isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2),
+                                )
+                              : const Text('Pesan'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
     );
   }
 }
 
-class _CartLineTile extends StatelessWidget {
+class _CartLineTile extends StatefulWidget {
   final CartLine line;
 
   const _CartLineTile({required this.line});
 
   @override
+  State<_CartLineTile> createState() => _CartLineTileState();
+}
+
+class _CartLineTileState extends State<_CartLineTile> {
+  bool _isUpdating = false;
+
+  Future<void> _updateQty(CartViewModel cart, int newQty) async {
+    setState(() => _isUpdating = true);
+    final success = await cart.setQuantity(widget.line.product.id, newQty);
+    if (!mounted) return;
+    setState(() => _isUpdating = false);
+    if (!success && cart.errorMessage != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(cart.errorMessage!)));
+    }
+  }
+
+  Future<void> _removeItem(CartViewModel cart) async {
+    setState(() => _isUpdating = true);
+    final success = await cart.removeProduct(widget.line.product.id);
+    if (!mounted) return;
+    setState(() => _isUpdating = false);
+    if (!success && cart.errorMessage != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(cart.errorMessage!)));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cart = context.read<CartViewModel>();
+    final line = widget.line;
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -346,22 +400,30 @@ class _CartLineTile extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Kurangi jumlah',
-              onPressed: line.quantity > 1
-                  ? () => cart.setQuantity(line.product.id, line.quantity - 1)
+              onPressed: !_isUpdating && line.quantity > 1
+                  ? () => _updateQty(cart, line.quantity - 1)
                   : null,
               icon: const Icon(Icons.remove_circle_outline),
             ),
-            Text('${line.quantity}'),
+            _isUpdating
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text('${line.quantity}'),
             IconButton(
               tooltip: 'Tambah jumlah',
-              onPressed: line.quantity < line.product.stock
-                  ? () => cart.setQuantity(line.product.id, line.quantity + 1)
+              onPressed: !_isUpdating &&
+                      (line.product.stock <= 0 ||
+                          line.quantity < line.product.stock)
+                  ? () => _updateQty(cart, line.quantity + 1)
                   : null,
               icon: const Icon(Icons.add_circle_outline),
             ),
             IconButton(
               tooltip: 'Hapus produk',
-              onPressed: () => cart.removeProduct(line.product.id),
+              onPressed: !_isUpdating ? () => _removeItem(cart) : null,
               icon: const Icon(Icons.delete_outline),
             ),
           ],
@@ -390,7 +452,6 @@ class _OrderSuccessScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // MOCK: tidak ada endpoint pesanan atau perubahan status.
     const statuses = ['Diterima', 'Dibuat', 'Siap', 'Selesai'];
     return Scaffold(
       appBar: AppBar(title: const Text('Pesanan Berhasil')),

@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/product_model.dart';
-import '../services/api_service.dart';
 import '../theme.dart';
 import '../viewmodels/cart_viewmodel.dart';
 import '../viewmodels/home_viewmodel.dart';
@@ -32,7 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<HomeViewModel>().loadInitial();
-      ApiService.instance.debugTrigger(); // TEMP: hapus setelah dites
+      context.read<CartViewModel>().fetchCart(); // Sinkron badge keranjang dari server
     });
   }
 
@@ -54,14 +53,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _quickAddToCart(ProductModel product) {
-    final added = context.read<CartViewModel>().addProduct(product, 1);
+  Future<void> _quickAddToCart(ProductModel product) async {
+    final cart = context.read<CartViewModel>();
+    final added = await cart.addProduct(product, 1);
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           added
               ? '${product.name} ditambahkan ke keranjang.'
-              : 'Stok ${product.name} tidak mencukupi.',
+              : (cart.errorMessage ?? 'Stok ${product.name} tidak mencukupi.'),
         ),
       ),
     );
@@ -259,11 +261,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     sliver: SliverGrid(
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 0.78,
-                          ),
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 0.78,
+                      ),
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final item = products[index];
                         return ProductCard(
@@ -279,7 +281,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                       child: vm.hasMore
                           ? OutlinedButton(
-                              onPressed: vm.isLoadingMore ? null : vm.loadMore,
+                              onPressed:
+                                  vm.isLoadingMore ? null : vm.loadMore,
                               child: vm.isLoadingMore
                                   ? const SizedBox(
                                       width: 18,
@@ -397,8 +400,8 @@ class _HomeHeader extends StatelessWidget {
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textPrimary.withValues(alpha: 0.78),
-                ),
+                      color: AppColors.textPrimary.withValues(alpha: 0.78),
+                    ),
               ),
             ],
           ),
@@ -562,7 +565,9 @@ class _PromoHighlightBanner extends StatelessWidget {
                   item?.name ?? 'Manisnya Hari Ini Menantimu',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
                       ?.copyWith(fontSize: 18),
                 ),
                 const SizedBox(height: 4),
@@ -572,7 +577,9 @@ class _PromoHighlightBanner extends StatelessWidget {
                       : 'Pilih dessert dan minuman favoritmu sekarang.',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
                       ?.copyWith(color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 12),
