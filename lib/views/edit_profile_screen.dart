@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../viewmodels/edit_profile_viewmodel.dart';
 import 'widgets/editable_avatar.dart';
+import '../services/api_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});

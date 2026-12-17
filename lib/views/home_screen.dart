@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/product_model.dart';
+import '../services/api_service.dart';
 import '../theme.dart';
 import '../viewmodels/cart_viewmodel.dart';
 import '../viewmodels/home_viewmodel.dart';
@@ -31,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<HomeViewModel>().loadInitial();
+      ApiService.instance.debugTrigger(); // TEMP: hapus setelah dites
     });
   }
 

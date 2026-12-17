@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/user_model.dart';
@@ -230,6 +231,47 @@ class ApiService {
   Future<bool> isLoggedIn() async {
     final token = await SessionService.getToken();
     return token != null && token.isNotEmpty;
+  }
+
+  // ---------------- DEBUG (sementara) ----------------
+
+  /// Cek isi respons endpoint /notifications dan /histories di server.
+  /// Hapus kalau sudah selesai tes.
+  Future<void> debugNotifications() async {
+    for (final path in ['/notifications', '/histories']) {
+      try {
+        final res = await dio.get(path);
+        debugPrint('=== GET $path (${res.statusCode}) ===');
+        debugPrint(res.data.toString());
+      } catch (e) {
+        debugPrint('=== GET $path GAGAL: $e ===');
+      }
+    }
+  }
+
+  /// Masukkan satu produk ke keranjang server, kosongkan lagi, lalu cek
+  /// /notifications dan /histories. Hapus kalau sudah selesai tes.
+  Future<void> debugTrigger() async {
+    Future<void> show(String label, Future<Response> Function() call) async {
+      try {
+        final res = await call();
+        debugPrint('=== $label (${res.statusCode}) ===');
+        debugPrint(res.data.toString());
+      } catch (e) {
+        debugPrint('=== $label GAGAL: $e ===');
+      }
+    }
+
+    // Ambil satu produk yang ada untuk dimasukkan ke keranjang server
+    final prod = await dio.get('/products', queryParameters: {'per_page': 1});
+    final id = (prod.data['data'] as List).first['id'];
+
+    await show('POST /cart/items', () => dio.post(
+          '/cart/items',
+          data: {'product_id': id, 'quantity': 1},
+        ));
+    await show('DELETE /cart', () => dio.delete('/cart'));
+    await debugNotifications();
   }
 
   // ---------------- UTIL ----------------
