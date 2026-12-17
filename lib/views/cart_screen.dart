@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
@@ -152,26 +152,9 @@ class _CartScreenState extends State<CartScreen> {
     try {
       await cart.checkout();
       if (!mounted) return;
-
-      final itemSummary = receipt
-          .map((line) => '${line.quantity}x ${line.product.name}')
-          .join(', ');
-      final lineItemsJson = receipt
-          .map((line) => {
-                'name': line.product.name,
-                'quantity': line.quantity,
-                'subtotal': line.subtotal,
-              })
-          .toList();
-
-      await context.read<NotificationViewModel>().addLocalOrderNotification(
-            summary: itemSummary,
-            total: total,
-            fulfillment: fulfillment,
-            fulfillmentDetails: fulfillmentDetails,
-            paymentMethod: paymentMethod,
-            notes: notes,
-            lineItems: lineItemsJson,
+      context.read<NotificationViewModel>().simulateOrder(
+            isPickup: _method == _FulfillmentMethod.pickup,
+            details: fulfillmentDetails,
           );
 
       setState(() {

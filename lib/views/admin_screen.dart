@@ -267,7 +267,7 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Halo, $name ðŸ‘‹',
+                  'Halo, $name 👋',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -590,7 +590,7 @@ class _ProductTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${product.formattedPrice}${product.category != null ? ' â€¢ ${product.category!.name}' : ''}',
+                  '${product.formattedPrice}${product.category != null ? ' • ${product.category!.name}' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -725,7 +725,7 @@ class _CategoryAdminTab extends StatelessWidget {
                     child: ListTile(
                       title: Text(c.name),
                       subtitle: Text(
-                        '${c.isActive ? 'Aktif' : 'Nonaktif'}${c.description != null ? ' â€¢ ${c.description}' : ''}',
+                        '${c.isActive ? 'Aktif' : 'Nonaktif'}${c.description != null ? ' • ${c.description}' : ''}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),

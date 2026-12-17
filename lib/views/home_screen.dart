@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/product_model.dart';
@@ -9,7 +9,7 @@ import '../viewmodels/notification_viewmodel.dart';
 import '../viewmodels/profile_viewmodel.dart';
 import 'category_products_screen.dart';
 import 'cart_screen.dart';
-import 'notification_screen.dart';
+import 'notifications_screen.dart';
 import 'product_detail_screen.dart';
 import 'profile_screen.dart';
 import 'widgets/catalog_state_views.dart';
@@ -301,7 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const CartScreen(),
-          const NotificationScreen(),
+          const NotificationsScreen(),
           ChangeNotifierProvider(
             create: (_) => ProfileViewModel(),
             child: const ProfileScreen(),
