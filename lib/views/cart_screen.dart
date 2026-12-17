@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/session_service.dart';
 import '../theme.dart';
 import '../viewmodels/cart_viewmodel.dart';
+import '../viewmodels/notification_viewmodel.dart';
 
 enum _FulfillmentMethod { pickup, delivery }
 
@@ -143,6 +144,13 @@ class _CartScreenState extends State<CartScreen> {
     try {
       await cart.checkout();
       if (!mounted) return;
+
+      // Buat notifikasi status pesanan (simulasi).
+      context.read<NotificationViewModel>().simulateOrder(
+        isPickup: _method == _FulfillmentMethod.pickup,
+        details: fulfillmentDetails,
+      );
+
       await Navigator.push(
         context,
         MaterialPageRoute<void>(
