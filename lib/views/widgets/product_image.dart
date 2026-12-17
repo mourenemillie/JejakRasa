@@ -44,6 +44,7 @@ class PastelNetworkImage extends StatelessWidget {
   final bool isRenderable;
   final int colorSeed;
   final IconData fallbackIcon;
+  final String? fallbackAsset;
   final double iconSize;
   final BorderRadius borderRadius;
   final BoxFit fit;
@@ -54,6 +55,7 @@ class PastelNetworkImage extends StatelessWidget {
     required this.isRenderable,
     this.colorSeed = 0,
     this.fallbackIcon = Icons.cake_outlined,
+    this.fallbackAsset = 'assets/logo rootie.png',
     this.iconSize = 42,
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
     this.fit = BoxFit.cover,
@@ -66,7 +68,17 @@ class PastelNetworkImage extends StatelessWidget {
     Widget fallback() => Container(
       decoration: BoxDecoration(color: bg, borderRadius: borderRadius),
       alignment: Alignment.center,
-      child: Icon(fallbackIcon, size: iconSize, color: AppColors.primary),
+      child: fallbackAsset != null
+          ? Padding(
+              padding: EdgeInsets.all(iconSize * 0.25),
+              child: Image.asset(
+                fallbackAsset!,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) =>
+                    Icon(fallbackIcon, size: iconSize, color: AppColors.primary),
+              ),
+            )
+          : Icon(fallbackIcon, size: iconSize, color: AppColors.primary),
     );
 
     if (!isRenderable || imageUrl == null || imageUrl!.isEmpty) {

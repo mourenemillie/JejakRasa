@@ -38,10 +38,16 @@ class _SplashScreenState extends State<SplashScreen> {
               height: 220,
               fit: BoxFit.contain,
               repeat: true,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.cake,
-                size: 96,
-                color: Theme.of(context).colorScheme.primary,
+              errorBuilder: (_, _, _) => Image.asset(
+                'assets/logo rootie.png',
+                width: 120,
+                height: 120,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.cake,
+                  size: 96,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
             const SizedBox(height: 16),

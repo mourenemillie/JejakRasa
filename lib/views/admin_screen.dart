@@ -159,6 +159,7 @@ class _AdminHomeTab extends StatelessWidget {
                 ),
                 delegate: SliverChildListDelegate([
                   _StatCard(
+                    imageAsset: 'assets/logo rootie.png',
                     icon: Icons.cake_rounded,
                     value: products.length,
                     label: 'Produk',
@@ -305,6 +306,7 @@ class _Header extends StatelessWidget {
 
 class _StatCard extends StatelessWidget {
   final IconData icon;
+  final String? imageAsset;
   final int value;
   final String label;
   final Color chipColor;
@@ -312,6 +314,7 @@ class _StatCard extends StatelessWidget {
   final bool warn;
   const _StatCard({
     required this.icon,
+    this.imageAsset,
     required this.value,
     required this.label,
     required this.chipColor,
@@ -336,7 +339,14 @@ class _StatCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(color: chipColor, shape: BoxShape.circle),
-            child: Icon(icon, color: accent, size: 22),
+            padding: imageAsset != null ? const EdgeInsets.all(8) : null,
+            child: imageAsset != null
+                ? Image.asset(
+                    imageAsset!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => Icon(icon, color: accent, size: 22),
+                  )
+                : Icon(icon, color: accent, size: 22),
           ),
           const SizedBox(width: 10),
           Expanded(
