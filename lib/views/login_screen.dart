@@ -56,10 +56,16 @@ class _LoginScreenState extends State<LoginScreen> {
               key: _formKey,
               child: Column(
                 children: [
-                  Icon(
-                    Icons.cake,
-                    size: 72,
-                    color: Theme.of(context).colorScheme.primary,
+                  Image.asset(
+                    'assets/logo rootie.png',
+                    width: 92,
+                    height: 92,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => Icon(
+                      Icons.cake,
+                      size: 72,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(

@@ -1,4 +1,4 @@
-name: jejak_rasa
+﻿name: jejak_rasa
 description: "A new Flutter project."
 publish_to: 'none'
 version: 1.0.0+1
@@ -33,3 +33,4 @@ flutter:
 
   assets:
     - assets/lottie/splash.json
+    - assets/logo rootie.png

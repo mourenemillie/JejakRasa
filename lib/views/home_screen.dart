@@ -615,13 +615,19 @@ class _PromoHighlightBanner extends StatelessWidget {
                     imageUrl: item.imageUrl,
                     isRenderable: item.hasRenderableImage,
                     colorSeed: item.id,
-                    fallbackIcon: Icons.cake_outlined,
                     borderRadius: BorderRadius.circular(20),
                   )
-                : const Icon(
-                    Icons.cake_outlined,
-                    size: 42,
-                    color: AppColors.primary,
+                : Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Image.asset(
+                      'assets/logo rootie.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.cake_outlined,
+                        size: 42,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
           ),
         ],
